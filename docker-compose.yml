@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: joblens
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - joblens-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d joblens"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://user:password@postgres:5432/joblens
+      CHROMA_PERSIST_DIR: /app/chroma_db
+    volumes:
+      - chroma_data:/app/chroma_db
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - joblens-network
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - joblens-network
+
+networks:
+  joblens-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  chroma_data:
