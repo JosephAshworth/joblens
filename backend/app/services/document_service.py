@@ -1,3 +1,5 @@
+import re
+
 from fastapi import HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
@@ -13,6 +15,15 @@ from backend.app.services import chroma_service, rag_service
 
 def _job_name_from_filename(filename: str) -> str:
     return filename.rsplit(".", 1)[0] if "." in filename else filename
+
+
+def _normalize_preview_chunk(chunk: str) -> str:
+    """Normalize extracted chunk text for human-readable preview rendering."""
+    normalized = chunk.replace("\r\n", "\n").replace("\r", "\n")
+    # Merge hard-wrapped PDF lines into natural sentence flow.
+    normalized = re.sub(r"\s*\n\s*", " ", normalized)
+    normalized = re.sub(r"\s{2,}", " ", normalized)
+    return normalized.strip()
 
 
 def upload_document(
@@ -93,12 +104,15 @@ def get_document_content(db: Session, document_id: int) -> DocumentContentRespon
             detail="No stored chunks found for this document.",
         )
 
+    preview_chunks = [_normalize_preview_chunk(chunk) for chunk in chunks]
+    preview_chunks = [chunk for chunk in preview_chunks if chunk]
+
     return DocumentContentResponse(
         id=doc.id,
         filename=doc.filename,
         source=doc.source,
         chunk_count=doc.chunk_count,
-        content="\n\n".join(chunks),
+        content="\n\n".join(preview_chunks),
     )
 
 
